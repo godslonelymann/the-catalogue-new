@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .errors import install_error_handlers
+from .proxy import TrustedProxyMiddleware
 from .routes import account, alerts, auth, checks, products, stores, updates, wishlist
 from .sessions import CSRF_COOKIE, CSRF_HEADER, new_csrf_token, set_csrf_cookie
 
@@ -66,6 +67,8 @@ def create_app() -> FastAPI:
     app.include_router(updates.router)
     app.include_router(alerts.router)
     app.include_router(wishlist.router)
+    # Added last, so it runs first: every later step sees the visitor's IP.
+    app.add_middleware(TrustedProxyMiddleware, secret=settings.proxy_secret)
     return app
 
 

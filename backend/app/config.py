@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     email_from: str = ""
     email_reply_to: str = ""
 
+    # Shared with Vercel (PROXY_SECRET there). A request that carries it in X-Proxy-Secret came
+    # through Vercel, so its X-Real-Ip header is the visitor's IP. Empty: trust no IP header.
+    proxy_secret: str = ""
+
     # Lifetimes
     access_token_minutes: int = 15
     session_days: int = 30

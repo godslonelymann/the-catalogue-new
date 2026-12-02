@@ -65,9 +65,9 @@ def set_csrf_cookie(response: Response, value: str) -> None:
 
 
 def client_ip(request: Request) -> str:
-    # Caddy sets X-Forwarded-For in production. Uvicorn only binds to 127.0.0.1.
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return (forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else ""))[:64]
+    # Uvicorn takes the IP from Caddy's X-Forwarded-For, and TrustedProxyMiddleware
+    # replaces it with the visitor's IP for requests from Vercel. Never read IP headers here.
+    return (request.client.host if request.client else "")[:64]
 
 
 def start_session(db: Session, request: Request, response: Response, account: Account) -> UserSession:

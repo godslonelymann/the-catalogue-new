@@ -11,7 +11,7 @@ The live site is **https://the-catalogue-kappa.vercel.app**. Vercel serves the R
 
 Pages on `thecatalogue.duckdns.org` (and the old `the-catalogue.duckdns.org`) redirect to Vercel. PulseGrid shares the EC2 server but has its own services and its own Caddy block.
 
-Vercel project settings: Root Directory `frontend`, preset Vite, default build settings, Node.js 24, no environment variables. Never set `VITE_API_MODE` there.
+Vercel project settings: Root Directory `frontend`, preset Vite, default build settings, Node.js 24. One environment variable: `PROXY_SECRET` (see Visitor IP). Never set `VITE_API_MODE` there.
 
 ## What runs
 
@@ -32,6 +32,14 @@ Copies of these units are in `systemd/`. The Caddy block is in `Caddyfile.the-ca
 - `SMTP_USERNAME`, `SMTP_PASSWORD` (a Gmail app password), `EMAIL_FROM`
 
 Then restart the API: `sudo systemctl restart the-catalogue-api`.
+
+### Visitor IP
+
+Vercel has no fixed IP addresses, so Caddy and the API cannot tell Vercel from a direct caller. `frontend/middleware.ts` runs on Vercel and adds `X-Proxy-Secret` to every `/api` request. When it matches `PROXY_SECRET` in the `.env`, the API uses Vercel's `X-Real-Ip` as the visitor IP (`backend/app/proxy.py`). Rate limits, the sessions list, and the API log then show the visitor, not Vercel.
+
+- Vercel: Settings > Environment Variables > `PROXY_SECRET` (Production), the same value as on the server. Redeploy after you change it.
+- To change the secret, change it on the server first, then on Vercel. Between the two steps, the API sees Vercel IPs, as before.
+- Caddy removes `X-Proxy-Secret` from its access log.
 
 Google Cloud Console, for the OAuth client:
 

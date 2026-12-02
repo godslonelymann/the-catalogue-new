@@ -26,6 +26,10 @@ thecatalogue.duckdns.org {
             roll_size 10MiB
             roll_keep 5
         }
+        # Vercel sends PROXY_SECRET in this header. Keep it out of the log file.
+        format filter {
+            request>headers>X-Proxy-Secret delete
+        }
     }
 }
 
