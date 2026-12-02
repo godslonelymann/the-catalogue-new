@@ -68,16 +68,28 @@ def resolve_public(host: str, timeout: float = DNS_TIMEOUT) -> str:
     return str(next((a for a in addresses if a.version == 4), addresses[0]))
 
 
+def tls_context() -> ssl.SSLContext:
+    """The same TLS settings that http.client uses by default.
+
+    Keep ALPN and post-handshake auth. Shopify's Cloudflare edge answers 429 on /products.json
+    to a TLS handshake without them, even when other clients on the same server get 200.
+    """
+    context = ssl.create_default_context()
+    context.set_alpn_protocols(["http/1.1"])
+    context.post_handshake_auth = True
+    return context
+
+
 class _PublicHTTPSConnection(http.client.HTTPSConnection):
     def __init__(self, host: str, address: str, timeout: float):
-        super().__init__(host, 443, timeout=timeout)
+        super().__init__(host, 443, timeout=timeout, context=tls_context())
         self._address = address
 
     def connect(self) -> None:
         # Connect to the checked IP. TLS still checks the certificate against the hostname.
         sock = socket.create_connection((self._address, self.port), self.timeout)
         try:
-            self.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=self.host)
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
         except BaseException:
             sock.close()
             raise

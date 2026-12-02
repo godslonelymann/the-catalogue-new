@@ -260,3 +260,24 @@ def test_default_title_option_is_dropped_from_products_and_variants():
 )
 def test_brand_key(host, key):
     assert brand_key(host) == key
+
+
+# --- TLS --------------------------------------------------------------------------
+
+
+def test_connection_uses_alpn_and_checks_certificates(monkeypatch):
+    # Shopify's edge answers 429 on /products.json to a TLS handshake without ALPN.
+    import ssl
+
+    from catalogue_pipeline import net
+
+    offered: list[list[str]] = []
+    original = ssl.SSLContext.set_alpn_protocols
+    monkeypatch.setattr(ssl.SSLContext, "set_alpn_protocols", lambda self, p: (offered.append(p), original(self, p))[1])
+
+    connection = net._PublicHTTPSConnection("fugazee.com", "23.227.38.32", 5)
+
+    assert offered == [["http/1.1"]]
+    assert connection._context.post_handshake_auth is True
+    assert connection._context.verify_mode is ssl.CERT_REQUIRED
+    assert connection._context.check_hostname is True
