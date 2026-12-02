@@ -21,9 +21,5 @@ export default function middleware(request: Request): Response {
   headers.delete("x-proxy-secret");
   const secret = process.env.PROXY_SECRET;
   if (secret) headers.set("x-proxy-secret", secret);
-  return rewrite(new URL(url.pathname + url.search, API_ORIGIN), {
-    request: { headers },
-    // Temporary: shows if the middleware ran. Remove after the check.
-    headers: { "x-catalogue-proxy": secret ? "secret" : "no-secret" },
-  });
+  return rewrite(new URL(url.pathname + url.search, API_ORIGIN), { request: { headers } });
 }
