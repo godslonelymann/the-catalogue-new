@@ -1,7 +1,7 @@
 // HTTP client for the FastAPI routes behind /api. It implements the same `Api`
 // interface as the mock, so screens and tests use one contract.
 
-import { ApiError, type Api, type ApiErrorCode } from "./client";
+import { ApiError, reportSessionEnded, type Api, type ApiErrorCode } from "./client";
 import type {
   Account,
   AddStoreResponse,
@@ -105,6 +105,8 @@ export function createHttpApi(base = "/api", fetcher: typeof fetch = (...args) =
     // The access token lasts 15 minutes. Renew it once with the renewal token, then retry.
     if (response.status === 401 && !path.startsWith("/auth/")) {
       if (await renewSession()) response = await send(method, path, body);
+      // The session ended (expired, revoked, or signed out on another device). Tell the app.
+      if (response.status === 401) reportSessionEnded();
     }
     // The first write of a visit may arrive before the CSRF cookie exists. The 403 sets it.
     if (response.status === 403 && method !== "GET") {

@@ -40,7 +40,7 @@ function commandFilter(value: string, search: string): number {
 
 /** Every signed-in route renders inside this layout. Signed-out visitors go to sign-in. */
 export function DashboardLayout() {
-  const { account, loading } = useAuth();
+  const { account, loading, sessionEnded } = useAuth();
   const location = useLocation();
   if (loading) {
     return (
@@ -52,7 +52,10 @@ export function DashboardLayout() {
       </div>
     );
   }
-  if (!account) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (!account) {
+    const notice = sessionEnded ? "Your session ended. Sign in again to continue." : undefined;
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search, notice }} />;
+  }
   return (
     <SidebarProvider className="dashboard-theme bg-background">
       <Shell />

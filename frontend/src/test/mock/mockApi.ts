@@ -2,7 +2,7 @@
 // In-browser mock of the planned FastAPI routes. It keeps each sample account's data
 // apart, so the review can check that one account never sees another account's stores.
 
-import { ApiError, UPDATES_PAGE_SIZE, type Api } from "@/api/client";
+import { ApiError, UPDATES_PAGE_SIZE, reportSessionEnded, type Api } from "@/api/client";
 import type {
   Account,
   AlertStatus,
@@ -131,6 +131,8 @@ export function createMockApi(options: MockOptions = {}): MockApi {
     const data = active && state.accounts[active.email];
     if (!active || !data || !data.sessions.some(item => item.id === active.sessionId)) {
       session.removeItem(SESSION_KEY);
+      // Same as the HTTP client: a private call without a session tells the app.
+      reportSessionEnded();
       throw unauthenticated();
     }
     return Object.assign(data, { sessionId: active.sessionId });

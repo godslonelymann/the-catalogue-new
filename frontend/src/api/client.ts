@@ -50,6 +50,16 @@ export class ApiError extends Error {
 export const isApiError = (error: unknown, code?: ApiErrorCode): error is ApiError =>
   error instanceof ApiError && (code === undefined || error.code === code);
 
+/**
+ * The window event for a private request that got 401 after the session could not be renewed.
+ * AuthProvider listens for it and sends a signed-in visitor back to sign-in.
+ */
+export const SESSION_ENDED_EVENT = "catalogue:session-ended";
+
+export function reportSessionEnded(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+}
+
 /** The most updates one listUpdates call returns. A full page means older updates can exist. */
 export const UPDATES_PAGE_SIZE = 200;
 

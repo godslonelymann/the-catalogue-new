@@ -3,6 +3,7 @@ import json
 import pytest
 
 from catalogue_pipeline import Outcome, RawResponse, Reason, StoreIdentity, brand_key, check_store, read_catalogue, recheck_store
+from catalogue_pipeline import check as check
 from catalogue_pipeline.normalise import normalise_product, to_minor
 
 from .fakes import SHOP_HTML, FakeClock, FakeNet, fetcher, product, shop
@@ -160,6 +161,21 @@ def test_whole_check_has_a_time_limit():
     net.routes["fugazee.com/"] = lambda: (clock.sleep(50), RawResponse(200, {}, SHOP_HTML.encode()))[1]
     result = check_store("fugazee.com", fetcher(net, clock, deadline_seconds=45))
     assert result.reason is Reason.TIMEOUT
+
+
+def test_add_check_is_shorter_than_the_daily_recheck(monkeypatch):
+    """A person waits for the add check, so its time limit is short. The daily re-check allows more time."""
+    deadlines = []
+
+    def recording(deadline_seconds):
+        deadlines.append(deadline_seconds)
+        return fetcher(shop(), deadline_seconds=deadline_seconds)
+
+    monkeypatch.setattr(check, "Fetcher", recording)
+    assert check_store("fugazee.com").approved
+    assert recheck_store(IDENTITY).approved
+    assert deadlines == [check.ADD_CHECK_SECONDS, check.RECHECK_SECONDS]
+    assert check.ADD_CHECK_SECONDS <= 20 < check.RECHECK_SECONDS
 
 
 def test_response_size_is_limited():

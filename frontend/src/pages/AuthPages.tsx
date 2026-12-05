@@ -492,13 +492,25 @@ export function ForgotPasswordPage() {
   const api = useApi();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     if (!validEmail(email)) return setError("Enter a valid email address.");
-    await api.requestPasswordReset(email);
-    setSent(true);
+    setBusy(true);
+    setFormError("");
+    try {
+      await api.requestPasswordReset(email);
+      setSent(true);
+    } catch (failure) {
+      // A rate limit, an expired page (CSRF), or no connection. Say so, and keep the email in the form.
+      setFormError(failureMessage(failure));
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (sent) {
@@ -513,8 +525,16 @@ export function ForgotPasswordPage() {
   return (
     <AuthBox title="Reset your password" description="Enter your email. We will send you a reset link.">
       <form className="stack" noValidate onSubmit={submit}>
-        <Field id="email" label="Email" type="email" autoComplete="email" value={email} error={error} onChange={value => { setEmail(value); setError(""); }} />
-        <button className="btn primary" type="submit">Send reset link</button>
+        <Field id="email" label="Email" type="email" autoComplete="email" value={email} error={error} onChange={value => { setEmail(value); setError(""); setFormError(""); }} />
+        {formError && (
+          <p className="form-alert" role="alert">
+            {formError}
+          </p>
+        )}
+        <button className="btn primary" type="submit" disabled={busy} aria-busy={busy || undefined}>
+          {busy && <span className="spinner" aria-hidden />}
+          {busy ? "Sending link…" : "Send reset link"}
+        </button>
       </form>
       <p className="switch muted">
         <Link className="text-link" to="/login">Back to sign in</Link>

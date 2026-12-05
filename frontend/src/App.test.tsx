@@ -50,6 +50,56 @@ describe("private routes", () => {
     expect(screen.getAllByRole("main")).toHaveLength(1);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
+
+  it("sends the visitor to sign-in when the session ends during use, then back to the page", async () => {
+    const user = userEvent.setup();
+    const api = await signedInApi();
+    renderApp("/stores", api);
+    expect(await screen.findByRole("heading", { level: 1, name: "My Stores" })).toBeInTheDocument();
+
+    // The session ends elsewhere, for example "Sign out of all devices" on another device.
+    await api.signOut();
+    await user.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Updates" }));
+
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+    expect(screen.getByText("Your session ended. Sign in again to continue.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Email"), "anurag.works@example.com");
+    await user.type(screen.getByLabelText("Password"), "sample-password");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Updates" })).toBeInTheDocument();
+  });
+});
+
+describe("forgot password", () => {
+  it("shows an error and keeps the form when the request fails", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi({ delayMs: 0 });
+    api.requestPasswordReset = async () => {
+      throw new ApiError(429, "rate_limited", "Too many attempts. Wait a few minutes and try again.");
+    };
+    renderApp("/forgot-password", api);
+    await user.type(await screen.findByLabelText("Email"), "a@example.com");
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many tries. Wait a minute, then try again.");
+    expect(screen.getByRole("heading", { name: "Reset your password" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue("a@example.com");
+    expect(screen.getByRole("button", { name: "Send reset link" })).toBeEnabled();
+  });
+
+  it("shows the connection error when the network fails", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi({ delayMs: 0 });
+    api.requestPasswordReset = async () => {
+      throw new ApiError(0, "network", "We couldn’t reach The Catalogue. Check your connection and try again.");
+    };
+    renderApp("/forgot-password", api);
+    await user.type(await screen.findByLabelText("Email"), "a@example.com");
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn’t reach The Catalogue.");
+  });
 });
 
 describe("shell", () => {

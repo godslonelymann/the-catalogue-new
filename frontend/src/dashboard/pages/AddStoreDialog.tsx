@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useApi } from "@/api/ApiContext";
 import { isApiError } from "@/api/client";
@@ -9,6 +9,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { parseStoreUrl, storeUrlMessages } from "@/lib/storeUrl";
 import { LoaderIcon } from "../icons";
+
+/** After this long, the "Checking store…" text changes to say that the check can take longer. */
+const SLOW_CHECK_MS = 5000;
 
 interface Props {
   open: boolean;
@@ -48,7 +51,18 @@ function AddStoreForm({
   const [url, setUrl] = useState(initialUrl);
   const [error, setError] = useState<ReactNode>(null);
   const [checking, setChecking] = useState(false);
+  const [slow, setSlow] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+
+  // Most checks take a few seconds. A slow store can take up to 20 seconds, so say so.
+  useEffect(() => {
+    if (!checking) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_CHECK_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [checking]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -119,7 +133,7 @@ function AddStoreForm({
             ) : checking ? (
               <FieldDescription className="flex items-center gap-1.5">
                 <LoaderIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                Checking store…
+                {slow ? "Still checking. Some stores answer slowly. This can take up to 20 seconds." : "Checking store…"}
               </FieldDescription>
             ) : null}
           </div>

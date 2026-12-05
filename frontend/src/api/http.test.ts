@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SESSION_ENDED_EVENT } from "./client";
 import { createHttpApi } from "./http";
 
 function fakeFetch(status: number, body: unknown) {
@@ -71,5 +72,38 @@ describe("session renewal", () => {
     const api = createHttpApi("/api", fetcher as unknown as typeof fetch);
     await expect(api.me()).rejects.toMatchObject({ code: "unauthenticated" });
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells the app that the session ended when renewal fails", async () => {
+    const ended = vi.fn();
+    window.addEventListener(SESSION_ENDED_EVENT, ended);
+    try {
+      const fetcher = vi.fn(async () => new Response(JSON.stringify({ detail: { code: "unauthenticated", message: "Sign in" } }), { status: 401 }));
+      const api = createHttpApi("/api", fetcher as unknown as typeof fetch);
+      await expect(api.listStores()).rejects.toMatchObject({ code: "unauthenticated" });
+      expect(ended).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(SESSION_ENDED_EVENT, ended);
+    }
+  });
+
+  it("does not report a session end for sign-in errors or after a successful renewal", async () => {
+    const ended = vi.fn();
+    window.addEventListener(SESSION_ENDED_EVENT, ended);
+    try {
+      const wrongPassword = vi.fn(async () => new Response(JSON.stringify({ detail: { code: "invalid_credentials", message: "No" } }), { status: 401 }));
+      await expect(createHttpApi("/api", wrongPassword as unknown as typeof fetch).signIn("a@example.com", "x")).rejects.toMatchObject({ status: 401 });
+
+      const responses = [
+        new Response(null, { status: 401 }),
+        new Response(null, { status: 204 }),
+        new Response(JSON.stringify({ stores: [], brandCount: 0, brandLimit: 10 }), { status: 200 }),
+      ];
+      const renewed = vi.fn(async () => responses.shift()!);
+      await createHttpApi("/api", renewed as unknown as typeof fetch).listStores();
+      expect(ended).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener(SESSION_ENDED_EVENT, ended);
+    }
   });
 });

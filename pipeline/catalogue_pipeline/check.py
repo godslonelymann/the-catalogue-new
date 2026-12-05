@@ -22,6 +22,12 @@ BUSY_STATUSES = frozenset({408, 500, 502, 503, 504})
 HOMEPAGE_BYTES = 2 * 1024 * 1024
 META_BYTES = 64 * 1024
 
+# Time limits for the whole check. A person waits for the add check, so it is short: a slow or busy
+# store gets "try later" instead of a long wait (and a proxy time-out). The daily re-check runs
+# with no one waiting, so it allows more time.
+ADD_CHECK_SECONDS = 20
+RECHECK_SECONDS = 45
+
 EMPTY_META = ShopMeta(None, None, None)
 
 
@@ -66,7 +72,7 @@ def _read_meta(fetcher: Fetcher, host: str) -> ShopMeta:
 
 
 def check_store(value: str, fetcher: Fetcher | None = None) -> CheckResult:
-    fetcher = fetcher or Fetcher(deadline_seconds=45)
+    fetcher = fetcher or Fetcher(deadline_seconds=ADD_CHECK_SECONDS)
     input_host: str | None = None
     try:
         homepage = storefront_homepage(value)
@@ -90,7 +96,7 @@ def read_catalogue(identity: StoreIdentity, fetcher: Fetcher | None = None) -> C
 
 def recheck_store(identity: StoreIdentity, fetcher: Fetcher | None = None) -> CheckResult:
     """The daily re-check. The address must still be a Shopify store, and it must be the same shop."""
-    result = check_store(identity.storefront_url, fetcher)
+    result = check_store(identity.storefront_url, fetcher or Fetcher(deadline_seconds=RECHECK_SECONDS))
     if result.approved and result.identity and result.identity.shop_domain != identity.shop_domain:
         return CheckResult(Outcome.REJECTED, Reason.SHOP_CHANGED, MESSAGES[Reason.SHOP_CHANGED], result.input_host)
     return result
